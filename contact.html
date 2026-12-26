@@ -168,6 +168,18 @@ iframe{
 <p style="text-align:center;margin-top:6px"><a href="https://www.google.com/maps/search/?api=1&amp;query=%E0%A4%B5%E0%A4%B0%E0%A4%B5%E0%A4%A1%E0%A5%87%2C%20%E0%A4%AE%E0%A4%BE%E0%A4%A2%E0%A4%BE%2C%20%E0%A4%B8%E0%A5%8B%E0%A4%B2%E0%A4%BE%E0%A4%AA%E0%A5%82%E0%A4%B0%2C%20Maharashtra" target="_blank" style="font-size:13px;color:#003f7f">📍 Google Maps मध्ये मोठ्या नकाशावर बघा</a></p>
 
 
+    <!-- तक्रार टोकन तपासणी -->
+    <div class="box" id="token">
+        <h2>🎫 तक्रार टोकन</h2>
+        <p>नवीन टोकन मिळवण्यासाठी <a href="#complaintForm">खालील तक्रार फॉर्म भरा</a>. आधीचे टोकन असल्यास इथे टाकून स्थिती पहा.</p>
+        <form id="tokenForm">
+            <label>टोकन क्रमांक</label>
+            <input type="text" id="tokenInput" placeholder="TKR-261226-AB7K9" required>
+            <button type="submit">स्थिती पहा</button>
+        </form>
+        <div id="tokenResult" style="white-space:pre-wrap;margin-top:10px"></div>
+    </div>
+
     <!-- Complaint Form -->
     <div class="box">
         <h2>✍️ तक्रार / सूचना नोंद</h2>
@@ -203,6 +215,55 @@ const GH_REPO = "sachingaikwads/gram-panchayat-website";   // उदा. "userna
 const GH_TOKEN_CODES = [];
 const GH_TOKEN = GH_TOKEN_CODES.map(function(c){ return String.fromCharCode(c - 7); }).join("");
 
+function makeToken(){
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const r = Array.from(crypto.getRandomValues(new Uint8Array(5)), function(n){ return chars[n % chars.length]; }).join("");
+    const d = new Date();
+    const ymd = [d.getFullYear() % 100, d.getMonth() + 1, d.getDate()].map(function(n){ return String(n).padStart(2, "0"); }).join("");
+    return "TKR-" + ymd + "-" + r;
+}
+
+function ghGet(path){
+    return fetch("https://api.github.com/repos/" + GH_REPO + path, {
+        cache: "no-store",
+        headers: { "Authorization": "token " + GH_TOKEN, "Accept": "application/vnd.github+json" }
+    }).then(function(res){ if(!res.ok) throw new Error("failed"); return res.json(); });
+}
+
+async function findComplaint(token){
+    for(let page = 1; page <= 20; page++){
+        const list = await ghGet("/issues?state=all&per_page=100&page=" + page);
+        const hit = list.find(function(i){ return i.title.indexOf("[" + token + "]") !== -1; });
+        if(hit) return hit;
+        if(list.length < 100) break;
+    }
+    return null;
+}
+
+document.getElementById("tokenForm").addEventListener("submit", async function(e){
+    e.preventDefault();
+    const out = document.getElementById("tokenResult");
+    const token = document.getElementById("tokenInput").value.replace(/\s/g, "").toUpperCase();
+    if(!GH_REPO || !GH_TOKEN){ out.textContent = "⚠️ ही सेवा अजून सुरू केलेली नाही."; return; }
+    if(!/^TKR-\d{6}-[A-Z2-9]{5}$/.test(token)){ out.textContent = "⚠️ टोकन क्रमांक पूर्ण आणि बरोबर टाका."; return; }
+    out.textContent = "⏳ शोधत आहे...";
+    try{
+        const c = await findComplaint(token);
+        if(!c){ out.textContent = "❌ या टोकनची तक्रार सापडली नाही."; return; }
+        let text = "स्थिती: " + (c.state === "open" ? "🟡 प्रलंबित" : c.state_reason === "not_planned" ? "⚪ बंद केली" : "✅ निवारण झाले")
+                 + "\nनोंद दिनांक: " + new Date(c.created_at).toLocaleDateString("en-IN");
+        if(c.comments){
+            const replies = await ghGet("/issues/" + c.number + "/comments?per_page=100");
+            replies.filter(function(r){ return ["OWNER","MEMBER","COLLABORATOR"].indexOf(r.author_association) !== -1; })
+                   .forEach(function(r){ text += "\n\nग्रामपंचायतीचे उत्तर: " + r.body; });
+        }
+        out.textContent = text;
+    }catch(err){
+        out.textContent = "❌ स्थिती तपासता आली नाही. थोड्या वेळाने पुन्हा प्रयत्न करा.";
+        console.error(err);
+    }
+});
+
 document.getElementById("complaintForm").addEventListener("submit", function(e){
     e.preventDefault();
 
@@ -215,6 +276,9 @@ document.getElementById("complaintForm").addEventListener("submit", function(e){
     const fd = new FormData(this);
     const name = fd.get("name"), mobile = fd.get("mobile"), subject = fd.get("subject"), message = fd.get("message");
     const self = this;
+    const token = makeToken();
+    const button = this.querySelector("button");
+    button.disabled = true;
 
     fetch("https://api.github.com/repos/" + GH_REPO + "/issues", {
         method: "POST",
@@ -224,7 +288,7 @@ document.getElementById("complaintForm").addEventListener("submit", function(e){
             "Content-Type": "application/json"
         },
         body: JSON.stringify({
-            title: "तक्रार: " + subject + " — " + name,
+            title: "तक्रार [" + token + "]: " + subject + " — " + name,
             body: "**नाव:** " + name + "\n**मोबाईल:** " + mobile + "\n**विषय:** " + subject + "\n\n" + message,
             labels: ["तक्रार"]
         })
@@ -232,10 +296,13 @@ document.getElementById("complaintForm").addEventListener("submit", function(e){
     .then(res => { if(!res.ok) throw new Error("failed"); return res.json(); })
     .then(data => {
         document.getElementById("msg").innerHTML =
-            "<span class='success'>✅ तक्रार यशस्वीपणे नोंद झाली</span>";
+            "<span class='success'>✅ तक्रार नोंद झाली. तुमचा टोकन क्रमांक: <b>" + token + "</b><br>हा लिहून ठेवा किंवा स्क्रीनशॉट घ्या.</span>";
+        document.getElementById("tokenInput").value = token;
+        button.disabled = false;
         self.reset();
     })
     .catch(err => {
+        button.disabled = false;
         document.getElementById("msg").innerHTML =
             "<span class='error'>❌ तक्रार नोंद करताना अडचण आली</span>";
         console.error(err);
