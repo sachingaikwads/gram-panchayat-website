@@ -184,13 +184,14 @@ body{font-family:Arial;background:#f3f7ff;margin:0}
 <body>
 
 <!-- Header -->
-<div class="top-header" style="display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap"><img src="images/logo.webp" alt="ग्रामपंचायत warwade" style="height:56px;max-width:130px;object-fit:contain">💰 ग्रामपंचायत मालमत्ता कर माहिती</div>
+<div class="top-header" style="display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap"><img src="images/logo.webp" alt="ग्रामपंचायत वरवडे" style="height:56px;max-width:130px;object-fit:contain">💰 ग्रामपंचायत मालमत्ता कर माहिती</div>
 <!-- Menu -->
 <div class="menu">
     <a href="index.html">मुख्य पान</a>
     <a href="panch-info.html">पंचायतीची माहिती</a>
     <a href="documents.html">शासकीय योजना</a>
     <a href="notices.html">नोटीस बोर्ड</a>
+    <a href="videos.html">व्हिडिओ</a>
     <a href="rti.html">माहिती अधिकार</a>
     <a href="gallery.html">फोटो गॅलरी</a>
     <a href="tax.html">मालमत्ता कर</a>
@@ -340,7 +341,7 @@ function selectName(){
    ग्रामपंचायत सॉफ्टवेअरमधील "नागरिक ॲप मागण्या" यादीत दिसते. Project ID/API key भरले नसतील तर हा फॉर्म दिसत नाही. */
 const WEB_FB={p:'',k:''};
 /* UPI लिंक — मोबाईलवर दाबल्यावर GPay / PhonePe / Paytm इ. ॲप रक्कम आणि नोंद भरलेल्या स्थितीत उघडते (QR स्कॅन पर्यायही कायम). */
-const UPI_CFG={gh:'',pa:'',gp:'warwade'};
+const UPI_CFG={gh:'',pa:'',gp:'वरवडे'};
 function upiOk(v){return !!v&&!/^__/.test(v)&&/^[\w.\-]{2,}@[A-Za-z]{2,}$/.test(v);}
 function upiBtn(kind,amt,ano){
   var vpa=kind==='pa'?(upiOk(UPI_CFG.pa)?UPI_CFG.pa:UPI_CFG.gh):UPI_CFG.gh;
